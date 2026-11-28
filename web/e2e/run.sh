@@ -5,8 +5,10 @@ cd "$(dirname "$0")/../.."
 repo_root=$PWD
 work_dir=$(mktemp -d)
 project="spellbook-e2e-${work_dir##*.}"
-project=$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]')
-compose=(docker compose -p "$project" -f "$repo_root/web/e2e/compose.yml")
+export COMPOSE_PROJECT_NAME
+COMPOSE_PROJECT_NAME=$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]')
+export COMPOSE_FILE="$repo_root/web/e2e/compose.yml:$repo_root/web/e2e/app.compose.yml"
+export E2E_PORT="${E2E_PORT:-4173}"
 database_started=false
 
 cleanup() {
@@ -14,11 +16,10 @@ cleanup() {
   local cleanup_status=0
   if "$database_started"; then
     if [[ "$status" -ne 0 ]]; then
-      "${compose[@]}" logs --no-color postgres || true
+      docker compose logs --no-color || true
     fi
-    "${compose[@]}" down --volumes || cleanup_status=$?
+    docker compose down --volumes || cleanup_status=$?
   fi
-  rm -f "$work_dir/spellbook-api"
   rmdir "$work_dir"
   if [[ "$status" -ne 0 ]]; then
     exit "$status"
@@ -29,26 +30,15 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-if [[ -n "${E2E_PREBUILT_API:-}" ]]; then
-  api="$repo_root/${E2E_PREBUILT_API}"
-  if [[ ! -x "$api" || ! -f "$repo_root/web/dist/index.html" ]]; then
-    echo "Expected an executable at $E2E_PREBUILT_API and a frontend build in web/dist." >&2
-    exit 1
-  fi
+if [[ -z "${E2E_IMAGE:-}" ]]; then
+  export E2E_IMAGE=spellbook:e2e-local
+  docker build --tag "$E2E_IMAGE" .
 else
-  api="$work_dir/spellbook-api"
-  npm --prefix web run build
-  go build -o "$api" ./cmd/api
+  docker image inspect "$E2E_IMAGE" >/dev/null
 fi
 
 database_started=true
-"${compose[@]}" up -d --wait --wait-timeout 60
-endpoint=$("${compose[@]}" port postgres 5432)
-export DATABASE_URL="postgres://spellbook:spellbook-test@$endpoint/spellbook?sslmode=disable"
-export MIGRATIONS_PATH="file://$repo_root/repository/migrations"
-export WEB_DIR="$repo_root/web/dist"
-export SPELLBOOK_API="$api"
-export ADDR="127.0.0.1:${E2E_PORT:-4173}"
+docker compose up -d --wait --wait-timeout 60 postgres
 
 cd web
 npm exec -- playwright test "$@"

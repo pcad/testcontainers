@@ -1,10 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const api = process.env.SPELLBOOK_API;
-if (!api || !process.env.ADDR) {
-  throw new Error('Run npm run test:e2e to start the test database and build the API.');
+if (!process.env.E2E_IMAGE || !process.env.E2E_PORT) {
+  throw new Error('Run npm run test:e2e to prepare the app image and test database.');
 }
-const baseURL = `http://${process.env.ADDR}`;
+const baseURL = `http://127.0.0.1:${process.env.E2E_PORT}`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -12,7 +11,7 @@ export default defineConfig({
   use: { baseURL, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: '"$SPELLBOOK_API"',
+    command: 'docker compose up --no-deps --no-build --pull never --exit-code-from app app',
     url: `${baseURL}/readyz`,
     reuseExistingServer: false,
     stdout: 'pipe',

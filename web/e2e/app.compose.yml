@@ -1,0 +1,7 @@
+services:
+  app:
+    image: ${E2E_IMAGE:?Set E2E_IMAGE to the built Spellbook image}
+    environment:
+      DATABASE_URL: postgres://spellbook:spellbook-test@postgres:5432/spellbook?sslmode=disable
+    ports:
+      - "127.0.0.1:${E2E_PORT:-4173}:8080"

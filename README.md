@@ -4,7 +4,7 @@ The Go packages at the repo root exercise PostgreSQL, Redis, and Kafka. Spellboo
 
 ## Run the browser test locally
 
-With Docker running and Go and Node.js 24 installed, run these from the repo root:
+With Docker running and Node.js 24 installed, run these from the repo root:
 
 ```sh
 npm --prefix web ci
@@ -12,13 +12,13 @@ npm --prefix web exec -- playwright install chromium
 npm --prefix web run test:e2e
 ```
 
-The test command builds the frontend and API, starts a fresh PostgreSQL 16 instance, and runs Playwright against the built app. The API runs the existing migrations during startup. Playwright waits for the readiness endpoint, creates a spell in Chromium, reloads the page, and checks that the spell and its stats are still present. The command removes the test database and its volume at the end.
+The test command builds the app image, starts a fresh PostgreSQL 16 instance, and runs Playwright against the app container. The API runs the existing migrations during startup. Playwright waits for the readiness endpoint, creates a spell in Chromium, reloads the page, and checks that the spell and its stats are still present. The command removes the test containers and database volume at the end. Set `E2E_IMAGE` to test an image already available in your local Docker engine.
 
 Use `npm --prefix web run test:e2e -- --headed` to watch Chromium. If port 4173 is busy, prefix the command with `E2E_PORT=4174`. The HTML report is written to `web/playwright-report/`.
 
 ## Open the app yourself
 
-From the repo root, after installing frontend dependencies:
+From the repo root, with Go and frontend dependencies installed:
 
 ```sh
 npm --prefix web run build
@@ -35,8 +35,19 @@ docker compose -p spellbook-local -f web/e2e/compose.yml down --volumes
 
 ## GitHub Actions
 
-The `build` job type-checks and builds the frontend, compiles the Go API, and uploads both as the `spellbook-app` artifact. Once the build succeeds, three test jobs can run in parallel:
+The `build` job builds one Docker image containing the compiled frontend, Go API, and migrations, then saves it as the `spellbook-image` workflow artifact. Once the build succeeds, three test jobs can run in parallel:
 
 - `unit` runs the API validation unit tests.
 - `integration` runs the existing Go integration suite with Redis, PostgreSQL, and Kafka.
-- `browser-e2e` downloads the built app and runs Playwright against it. It uploads the Playwright report on failure.
+- `browser-e2e` loads the saved image and runs Playwright against a container started from it. It uploads the Playwright report on failure.
+
+### Publish a release image
+
+Tag the commit you want to release and push the tag to your fork:
+
+```sh
+git tag v0.1.0
+git push fork refs/tags/v0.1.0
+```
+
+After all three test jobs pass on the tag push, the `publish` job loads the same image and pushes it as `ghcr.io/<owner>/testcontainers:v0.1.0`. The image targets Linux amd64, the architecture tested in CI. The release job summary gives the exact `docker pull` command with the registry's SHA-256 digest. Use that digest when you need to pin the tested image. The version tag is a readable name that can be reassigned.
