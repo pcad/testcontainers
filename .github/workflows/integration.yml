@@ -1,0 +1,25 @@
+name: Integration tests
+
+on: [push, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Start Redis
+        run: docker compose -f ratelimit/compose.yml up -d --wait
+
+      - name: Run Go tests
+        run: go test -v -count=1 ./...
+
+      - name: Stop Redis
+        if: always()
+        run: docker compose -f ratelimit/compose.yml down
