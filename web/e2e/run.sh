@@ -29,8 +29,17 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-npm --prefix web run build
-go build -o "$work_dir/spellbook-api" ./cmd/api
+if [[ -n "${E2E_PREBUILT_API:-}" ]]; then
+  api="$repo_root/${E2E_PREBUILT_API}"
+  if [[ ! -x "$api" || ! -f "$repo_root/web/dist/index.html" ]]; then
+    echo "Expected an executable at $E2E_PREBUILT_API and a frontend build in web/dist." >&2
+    exit 1
+  fi
+else
+  api="$work_dir/spellbook-api"
+  npm --prefix web run build
+  go build -o "$api" ./cmd/api
+fi
 
 database_started=true
 "${compose[@]}" up -d --wait --wait-timeout 60
@@ -38,7 +47,7 @@ endpoint=$("${compose[@]}" port postgres 5432)
 export DATABASE_URL="postgres://spellbook:spellbook-test@$endpoint/spellbook?sslmode=disable"
 export MIGRATIONS_PATH="file://$repo_root/repository/migrations"
 export WEB_DIR="$repo_root/web/dist"
-export SPELLBOOK_API="$work_dir/spellbook-api"
+export SPELLBOOK_API="$api"
 export ADDR="127.0.0.1:${E2E_PORT:-4173}"
 
 cd web

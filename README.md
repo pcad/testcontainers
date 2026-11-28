@@ -35,4 +35,8 @@ docker compose -p spellbook-local -f web/e2e/compose.yml down --volumes
 
 ## GitHub Actions
 
-The workflow runs three independent jobs. `checks` runs the API validation unit tests and the frontend type check and build. `integration` runs the existing Go integration suite. `browser-e2e` runs the same Playwright command as the local setup and uploads the report on failure.
+The `build` job type-checks and builds the frontend, compiles the Go API, and uploads both as the `spellbook-app` artifact. Once the build succeeds, three test jobs can run in parallel:
+
+- `unit` runs the API validation unit tests.
+- `integration` runs the existing Go integration suite with Redis, PostgreSQL, and Kafka.
+- `browser-e2e` downloads the built app and runs Playwright against it. It uploads the Playwright report on failure.

@@ -1,4 +1,4 @@
-name: Integration tests
+name: Build and test
 
 on: [push, workflow_dispatch]
 
@@ -6,7 +6,7 @@ permissions:
   contents: read
 
 jobs:
-  checks:
+  build:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -18,16 +18,36 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Run Go unit tests
-        run: go test ./cmd/api
+      - name: Build Go API
+        run: go build -o build/spellbook-api ./cmd/api
       - name: Check and build frontend
         working-directory: web
         run: |
           npm ci
           npm run check
           npm run build
+      - name: Package built app
+        run: tar -czf spellbook-app.tar.gz build/spellbook-api web/dist
+      - name: Upload built app
+        uses: actions/upload-artifact@v4
+        with:
+          name: spellbook-app
+          path: spellbook-app.tar.gz
+          if-no-files-found: error
+
+  unit:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Run Go unit tests
+        run: go test -v -count=1 ./cmd/api
 
   integration:
+    needs: build
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -46,12 +66,15 @@ jobs:
         run: docker compose -f ratelimit/compose.yml down
 
   browser-e2e:
+    needs: build
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: actions/download-artifact@v4
         with:
-          go-version-file: go.mod
+          name: spellbook-app
+      - name: Extract built app
+        run: tar -xzf spellbook-app.tar.gz
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -63,6 +86,8 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
       - name: Run browser tests
+        env:
+          E2E_PREBUILT_API: build/spellbook-api
         run: npm --prefix web run test:e2e
       - name: Upload Playwright report
         if: failure()
