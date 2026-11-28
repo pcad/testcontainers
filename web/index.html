@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spellbook</title>
+  </head>
+  <body>
+    <main>
+      <header><h1>Spellbook</h1></header>
+      <div class="columns">
+        <section class="panel" aria-labelledby="form-title">
+          <h2 id="form-title">Add a spell</h2>
+          <form>
+            <label for="name">Spell name</label>
+            <input id="name" name="name" required placeholder="e.g. Ember Bolt">
+            <div class="stats">
+              <div>
+                <label for="damage">Damage</label>
+                <input id="damage" name="damage" type="number" min="0" max="2147483647" step="1" required>
+              </div>
+              <div>
+                <label for="mana">Mana</label>
+                <input id="mana" name="mana" type="number" min="0" max="2147483647" step="1" required>
+              </div>
+            </div>
+            <button type="submit">Save spell</button>
+            <p id="form-status" role="status"></p>
+          </form>
+        </section>
+        <section class="panel" aria-labelledby="list-title">
+          <h2 id="list-title">Saved spells</h2>
+          <p id="list-status" role="status">Loading spells…</p>
+          <ul id="spells" aria-label="Saved spells"></ul>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="/src.ts"></script>
+  </body>
+</html>

@@ -40,6 +40,7 @@ func (r *Spells) FindAll(ctx context.Context) ([]Spell, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to query: %w", err)
 	}
+	defer rows.Close()
 
 	for rows.Next() {
 		spell := Spell{}
@@ -59,5 +60,8 @@ func (r *Spells) FindAll(ctx context.Context) ([]Spell, error) {
 		spells = append(spells, spell)
 	}
 
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to read spells: %w", err)
+	}
 	return spells, nil
 }

@@ -1,0 +1,16 @@
+{
+  "name": "spellbook-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "vite build",
+    "test:e2e": "bash e2e/run.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
+  }
+}

@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: spellbook
+      POSTGRES_USER: spellbook
+      POSTGRES_PASSWORD: spellbook-test
+    ports:
+      - "127.0.0.1::5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "spellbook", "-d", "spellbook"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
