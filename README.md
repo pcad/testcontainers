@@ -35,19 +35,19 @@ docker compose -p spellbook-local -f web/e2e/compose.yml down --volumes
 
 ## GitHub Actions
 
-The `build` job builds one Docker image containing the compiled frontend, Go API, and migrations, then saves it as the `spellbook-image` workflow artifact. Once the build succeeds, three test jobs can run in parallel:
+The `build` matrix builds the app image on native Linux amd64 and arm64 runners. Each image contains the compiled frontend, Go API, and migrations. Once both builds succeed, three test suites can run in parallel:
 
 - `unit` runs the API validation unit tests.
 - `integration` runs the existing Go integration suite with Redis, PostgreSQL, and Kafka.
-- `browser-e2e` loads the saved image and runs Playwright against a container started from it. It uploads the Playwright report on failure.
+- `browser-e2e` runs Playwright against each saved image on its matching architecture. It uploads a platform-specific report on failure.
 
 ### Publish a release image
 
 Tag the commit you want to release and push the tag to your fork:
 
 ```sh
-git tag v0.1.0
-git push fork refs/tags/v0.1.0
+git tag v0.1.1
+git push fork refs/tags/v0.1.1
 ```
 
-After all three test jobs pass on the tag push, the `publish` job loads the same image and pushes it as `ghcr.io/<owner>/testcontainers:v0.1.0`. The image targets Linux amd64, the architecture tested in CI. The release job summary gives the exact `docker pull` command with the registry's SHA-256 digest. Use that digest when you need to pin the tested image. The version tag is a readable name that can be reassigned.
+After the unit, integration, and both browser jobs pass, the `publish` job pushes the tested images under `v0.1.1-amd64` and `v0.1.1-arm64`, then publishes an image index as `ghcr.io/<owner>/testcontainers:v0.1.1`. Docker selects the image for your platform automatically. The release job summary includes a pull command pinned to the index digest, which preserves the exact two tested images even if the version tag is later reassigned.

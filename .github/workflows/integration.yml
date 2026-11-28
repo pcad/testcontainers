@@ -7,21 +7,32 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      IMAGE_ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v6
       - name: Build app image
         run: |
-          docker build --tag "spellbook:$GITHUB_SHA" \
+          docker build --platform "linux/$IMAGE_ARCH" --provenance=false \
+            --tag "spellbook:$GITHUB_SHA-$IMAGE_ARCH" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" .
       - name: Save app image
         shell: bash
-        run: docker save "spellbook:$GITHUB_SHA" | gzip > spellbook-image.tar.gz
+        run: docker save "spellbook:$GITHUB_SHA-$IMAGE_ARCH" | gzip > spellbook-image.tar.gz
       - name: Upload app image
         uses: actions/upload-artifact@v6
         with:
-          name: spellbook-image
+          name: spellbook-image-${{ matrix.arch }}
           path: spellbook-image.tar.gz
           compression-level: 0
           if-no-files-found: error
@@ -58,12 +69,20 @@ jobs:
 
   browser-e2e:
     needs: build
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
         with:
-          name: spellbook-image
+          name: spellbook-image-${{ matrix.arch }}
       - name: Load app image
         run: docker load --input spellbook-image.tar.gz
       - uses: actions/setup-node@v6
@@ -78,13 +97,13 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run browser tests
         env:
-          E2E_IMAGE: spellbook:${{ github.sha }}
+          E2E_IMAGE: spellbook:${{ github.sha }}-${{ matrix.arch }}
         run: npm --prefix web run test:e2e
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.arch }}
           path: web/playwright-report/
           if-no-files-found: ignore
 
@@ -98,15 +117,17 @@ jobs:
       - name: Validate release tag
         shell: bash
         run: |
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ || ${#GITHUB_REF_NAME} -gt 128 ]]; then
-            echo "Expected a Docker-compatible release tag such as v0.1.0 or v0.1.0-rc.1." >&2
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ || ${#GITHUB_REF_NAME} -gt 122 ]]; then
+            echo "Expected a release tag of at most 122 characters, such as v0.1.1 or v0.1.1-rc.1." >&2
             exit 1
           fi
       - uses: actions/download-artifact@v7
         with:
-          name: spellbook-image
+          pattern: spellbook-image-*
       - name: Load tested image
-        run: docker load --input spellbook-image.tar.gz
+        run: |
+          docker load --input spellbook-image-amd64/spellbook-image.tar.gz
+          docker load --input spellbook-image-arm64/spellbook-image.tar.gz
       - name: Publish to GHCR
         shell: bash
         env:
@@ -115,12 +136,30 @@ jobs:
           registry_image="ghcr.io/${GITHUB_REPOSITORY,,}"
           release_image="$registry_image:$GITHUB_REF_NAME"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker tag "spellbook:$GITHUB_SHA" "$release_image"
-          docker push "$release_image" | tee "$RUNNER_TEMP/spellbook-push.log"
-          digest=$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/spellbook-push.log")
-          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "Could not read the pushed image digest." >&2
-            exit 1
-          fi
-          printf 'Published `%s`\n\nPull the exact tested image with:\n\n```sh\ndocker pull %s@%s\n```\n' \
+          sources=()
+          for arch in amd64 arm64; do
+            tested_image="spellbook:$GITHUB_SHA-$arch"
+            platform=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$tested_image")
+            if [[ "$platform" != "linux/$arch" ]]; then
+              echo "Expected linux/$arch for $tested_image, got $platform." >&2
+              exit 1
+            fi
+
+            platform_image="$release_image-$arch"
+            docker tag "$tested_image" "$platform_image"
+            docker push "$platform_image" | tee "$RUNNER_TEMP/spellbook-push-$arch.log"
+            digest=$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/spellbook-push-$arch.log")
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "Could not read the pushed image digest for $arch." >&2
+              exit 1
+            fi
+            sources+=("$registry_image@$digest")
+          done
+
+          docker buildx imagetools create --tag "$release_image" \
+            --metadata-file "$RUNNER_TEMP/spellbook-index.json" "${sources[@]}"
+          digest=$(jq -er '."containerimage.descriptor".digest' "$RUNNER_TEMP/spellbook-index.json")
+          docker buildx imagetools inspect --raw "$registry_image@$digest" | jq -e \
+            '[.manifests[].platform | "\(.os)/\(.architecture)"] | sort == ["linux/amd64", "linux/arm64"]'
+          printf 'Published `%s` for Linux amd64 and arm64.\n\nPull the exact tested image for your platform with:\n\n```sh\ndocker pull %s@%s\n```\n' \
             "$release_image" "$registry_image" "$digest" >> "$GITHUB_STEP_SUMMARY"
