@@ -16,6 +16,8 @@ The test command builds the app image, starts a fresh PostgreSQL 16 instance, an
 
 Use `npm --prefix web run test:e2e -- --headed` to watch Chromium. If port 4173 is busy, prefix the command with `E2E_PORT=4174`. The HTML report is written to `web/playwright-report/`.
 
+With Java installed, run `npm --prefix web run report:e2e` after the browser tests to generate a standalone Allure report at `web/allure-report/index.html`.
+
 ## Open the app yourself
 
 From the repo root, with Go and frontend dependencies installed:
@@ -39,7 +41,7 @@ The `build-frontend` job builds the frontend once and uploads `web/dist/` as the
 
 - `unit` runs the API validation unit tests.
 - `integration` runs the existing Go integration suite with Redis, PostgreSQL, and Kafka.
-- `browser-e2e` runs Playwright against each saved image on its matching architecture. It uploads a platform-specific report on failure.
+- `browser-e2e` runs Playwright against each saved image on its matching architecture. For passing and failing test runs, download `allure-report-amd64` or `allure-report-arm64` from the workflow run's **Summary → Artifacts**, unzip it, and open `index.html`. If setup fails before Playwright writes results, see the job logs.
 
 ### Publish a release image
 

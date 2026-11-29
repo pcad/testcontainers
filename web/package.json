@@ -1,7 +1,9 @@
 {
   "name": "@pcad/spellbook-web",
   "version": "0.1.0",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/pcad/testcontainers.git",
@@ -14,11 +16,14 @@
   "scripts": {
     "check": "tsc --noEmit",
     "build": "vite build",
-    "test:e2e": "bash e2e/run.sh"
+    "test:e2e": "bash e2e/run.sh",
+    "report:e2e": "allure generate test-results/allure-results --clean --single-file --output allure-report"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
     "@types/node": "26.6.11",
+    "allure-commandline": "2.46.2",
+    "allure-playwright": "3.15.0",
     "typescript": "7.0.2",
     "vite": "8.4.0"
   }
