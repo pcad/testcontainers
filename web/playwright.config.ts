@@ -12,7 +12,7 @@ export default defineConfig({
     ['html', { open: 'never' }],
     ['allure-playwright', { resultsDir: 'test-results/allure-results' }],
   ],
-  use: { baseURL, trace: 'retain-on-failure' },
+  use: { baseURL, screenshot: 'on', trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: 'docker compose up --no-deps --no-build --pull never --exit-code-from app app',

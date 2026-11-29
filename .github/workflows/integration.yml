@@ -124,6 +124,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
       - name: Run browser tests
+        id: browser-tests
         env:
           E2E_IMAGE: spellbook:${{ github.sha }}-${{ matrix.arch }}
         run: npm --prefix web run test:e2e
@@ -132,12 +133,20 @@ jobs:
         if: ${{ !cancelled() && hashFiles('web/test-results/allure-results/*') != '' }}
         run: npm --prefix web run report:e2e
       - name: Upload Allure report
+        id: allure-artifact
         if: ${{ !cancelled() && steps.allure.outcome == 'success' }}
         uses: actions/upload-artifact@v6
         with:
           name: allure-report-${{ matrix.arch }}
           path: web/allure-report/index.html
           if-no-files-found: error
+      - name: Write browser test summary
+        if: ${{ !cancelled() }}
+        env:
+          TEST_ARCH: ${{ matrix.arch }}
+          TEST_OUTCOME: ${{ steps.browser-tests.outcome }}
+          ALLURE_ARTIFACT_URL: ${{ steps.allure-artifact.outputs.artifact-url }}
+        run: node web/e2e/summarize.mjs
 
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
