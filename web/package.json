@@ -1,6 +1,15 @@
 {
-  "name": "spellbook-web",
-  "private": true,
+  "name": "@pcad/spellbook-web",
+  "version": "0.1.0",
+  "files": ["dist"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pcad/testcontainers.git",
+    "directory": "web"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit",

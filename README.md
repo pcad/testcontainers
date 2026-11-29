@@ -35,7 +35,7 @@ docker compose -p spellbook-local -f web/e2e/compose.yml down --volumes
 
 ## GitHub Actions
 
-The `build` matrix builds the app image on native Linux amd64 and arm64 runners. Each image contains the compiled frontend, Go API, and migrations. Once both builds succeed, three test suites can run in parallel:
+The `build-frontend` job builds the frontend once and uploads `web/dist/` as the `spellbook-frontend` artifact. The `build` matrix combines that artifact with the Go API and migrations on native Linux amd64 and arm64 runners. Once both image builds succeed, three test suites can run in parallel:
 
 - `unit` runs the API validation unit tests.
 - `integration` runs the existing Go integration suite with Redis, PostgreSQL, and Kafka.
@@ -51,3 +51,16 @@ git push fork refs/tags/v0.1.1
 ```
 
 After the unit, integration, and both browser jobs pass, the `publish` job pushes the tested images under `v0.1.1-amd64` and `v0.1.1-arm64`, then publishes an image index as `ghcr.io/<owner>/testcontainers:v0.1.1`. Docker selects the image for your platform automatically. The release job summary includes a pull command pinned to the index digest, which preserves the exact two tested images even if the version tag is later reassigned.
+
+### Publish a private npm package
+
+On `pcad/testcontainers`, the same release tag also triggers `publish-npm` after the tests pass. It downloads the same `spellbook-frontend` artifact that went into both tested images and publishes it as `@pcad/spellbook-web` to GitHub Packages. The Git tag sets the npm version. Stable releases update the `latest` npm dist-tag, and prereleases update `next`.
+
+To install it in another project, add this scope and token mapping to that project's `.npmrc`:
+
+```ini
+@pcad:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+```
+
+With `NODE_AUTH_TOKEN` set to a GitHub classic personal access token with `read:packages` and access to the private package, run `npm install @pcad/spellbook-web@0.1.1`. The installed package contains static frontend assets that expect the Spellbook API on the same origin.
